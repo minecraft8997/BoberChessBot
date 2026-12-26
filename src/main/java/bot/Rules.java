@@ -25,8 +25,9 @@ record Rules(List<Rule> rules) {
             return true;
         }
         RealTime rt = (RealTime) tc;
+        long minutes = rt.initial().toMinutes();
 
-        return rt.initial().toMinutes() > 30L || rt.increment().toSeconds() > 60L;
+        return minutes < 1L || minutes > 30L || rt.increment().toSeconds() > 60L;
     }
 
     Opt<Runnable> decliner(Event.ChallengeCreatedEvent event, Map<String, GameState> games, ClientAuth client, Logger LOGGER) {
