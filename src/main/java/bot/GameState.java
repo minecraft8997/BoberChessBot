@@ -185,7 +185,7 @@ public class GameState {
     private boolean checkStockfish() throws IOException {
         if (stockfishCli != null) return true;
 
-        stockfishCli = (new ProcessBuilder()).command("/usr/games/stockfish").start();
+        stockfishCli = (new ProcessBuilder()).command(Bot.STOCKFISH_PATH).start();
         stockfishReader = new BufferedReader(new InputStreamReader(stockfishCli.getInputStream()));
         stockfishWriter = new BufferedWriter(new OutputStreamWriter(stockfishCli.getOutputStream()));
 
