@@ -35,10 +35,17 @@ record Bot(ClientAndAccount clientAndAccount, Map<String, GameState> games, Rule
                 if (ClientAndAccount.initialize().map(Bot::new) instanceof Some(var bot)) bot.run();
             } catch (Exception e) {
                 LOGGER.log(Level.WARNING, e, e::getMessage);
-            } finally {
-                var duration = Duration.ofSeconds(60);
-                LOGGER.info(() -> "Retrying in %d seconds...".formatted(duration.toSeconds()));
-                sleep(duration);
+            }
+
+            var duration = Duration.ofSeconds(60);
+            LOGGER.info(() -> "Retrying in %d seconds...".formatted(duration.toSeconds()));
+            try {
+                Thread.sleep(duration);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                LOGGER.info("Received a request to interrupt");
+
+                break;
             }
         }
     }
@@ -91,8 +98,6 @@ record Bot(ClientAndAccount clientAndAccount, Map<String, GameState> games, Rule
         }
     }
 
-    static void sleep(Duration duration) { try { Thread.sleep(duration); } catch (InterruptedException _) {} }
-
     void handleChallenge(Event.ChallengeCreatedEvent event) {
         // Check if we are the challenger
         if (event.challenge().players().challengerOpt()
@@ -114,18 +119,9 @@ record Bot(ClientAndAccount clientAndAccount, Map<String, GameState> games, Rule
             return;
         }
 
-        // Greet opponent
         String opponent = event.challenge().players().challengerOpt()
             .map(p -> p.user().name()).orElse("Opponent");
         LOGGER.info(() -> "Accepted %s\n%s".formatted(event, opponent));
-        sleep(Duration.ofSeconds(1));
-        String greeting = event.isRematch()
-            ? "Again!"
-            : """
-            Hi!
-            I wish you a good game!
-            """;
-        clientAndAccount.client().bot().chat(event.id(), greeting);
     }
 
     void handleGame(GameInfo game) {
@@ -225,7 +221,6 @@ record Bot(ClientAndAccount clientAndAccount, Map<String, GameState> games, Rule
                         if (state.drawOffer() instanceof Some(var color)
                             && color != game.color()) {
                             client.bot().handleDrawOffer(game.gameId(), false);
-                            break;
                         }
 
                         processMoves.accept(String.join(" ", moveList));

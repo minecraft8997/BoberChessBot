@@ -7,6 +7,8 @@ import chariot.model.Enums;
 import chariot.model.GameInfo;
 
 import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -36,6 +38,25 @@ public class GameState {
         this.white = game.color() == Enums.Color.white;
         this.opponent = game.opponent();
         lastScore = 25 * (white ? 1 : -1);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Boolean checkBot(String username) {
+        try {
+            HttpURLConnection connection = (HttpURLConnection)
+                    (new URL("https://lichess.org/api/user/" + username)).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(1000);
+            connection.setReadTimeout(1000);
+
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                return reader.readLine().contains("\"title\":\"BOT\"");
+            }
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, "Failed to interact with Lichess user API", e);
+
+            return null;
+        }
     }
 
     public String makeMove(Board board) {
@@ -154,6 +175,11 @@ public class GameState {
         }
     }
 
+    private void limit(int elo) throws IOException {
+        sfSendCommand("setoption name UCI_LimitStrength value true");
+        sfSendCommand("setoption name UCI_Elo value " + elo);
+    }
+
     private boolean checkStockfish() throws IOException {
         if (stockfishCli != null) return true;
 
@@ -164,22 +190,30 @@ public class GameState {
         sfSendCommand("uci");
         if (sfWaitUntil("uciok", false) == null) return false;
 
-        int elo;
+        String greeting = "Hi! I wish you a good game!\n\n";
         if (opponent instanceof GameInfo.Account account) {
-            elo = Math.clamp((long) (account.rating() * 1.1D), 1320, 3190);
+            Boolean bot = checkBot(account.name());
+            if (bot == null) {
+                chat(greeting + "Since I've failed to check whether you're a bot," +
+                        "I'll be playing at my maximum strength.");
 
-            chat("I will be playing at " + elo + " Elo.");
-        } else if (opponent instanceof Anonymous) {
-            chat("I will be playing at 1500 Elo since I don't know your true rating.");
+                return true;
+            }
+            if (!bot) {
+                int elo = Math.clamp((long) (account.rating() * 1.1D), 1320, 3190);
+                chat(greeting + "I will be playing at " + elo + " Elo.");
+                limit(elo);
 
-            elo = 1500;
-        } else {
-            chat("Since you are a bot, I will be playing at my maximum strength.");
+                return true;
+            }
+        }
+        if (opponent instanceof Anonymous) {
+            chat(greeting + "I will be playing at 1500 Elo since I don't know your true rating.");
+            limit(1500);
 
             return true;
         }
-        sfSendCommand("setoption name UCI_LimitStrength value true");
-        sfSendCommand("setoption name UCI_Elo value " + elo);
+        chat(greeting + "Since you are a bot, I will be playing at my maximum strength.");
 
         return true;
     }
