@@ -221,6 +221,7 @@ record Bot(ClientAndAccount clientAndAccount, Map<String, GameState> games, Rule
                         if (state.drawOffer() instanceof Some(var color)
                             && color != game.color()) {
                             client.bot().handleDrawOffer(game.gameId(), false);
+                            break;
                         }
 
                         processMoves.accept(String.join(" ", moveList));

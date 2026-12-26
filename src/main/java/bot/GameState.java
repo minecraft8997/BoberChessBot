@@ -149,6 +149,8 @@ public class GameState {
     }
 
     public void addTrustedMove(String move) {
+        if (!trustedHistory.isEmpty() && trustedHistory.getLast().equals(move)) return;
+
         trustedHistory.add(move);
     }
 
@@ -190,7 +192,7 @@ public class GameState {
         sfSendCommand("uci");
         if (sfWaitUntil("uciok", false) == null) return false;
 
-        String greeting = "Hi! I wish you a good game!\n\n";
+        String greeting = "Hi! I wish you a good game! ";
         if (opponent instanceof GameInfo.Account account) {
             Boolean bot = checkBot(account.name());
             if (bot == null) {
